@@ -1,0 +1,45 @@
+name: Key Transkript Mac testi
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - name: Mac paketini hazırla ve örnek sesi yazıya dök
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          gh release download mac-yeni-1.1-test -R "$GITHUB_REPOSITORY" -p Key-Transkript-Mac-1.1-Test-Kiti.zip
+          ditto -x -k Key-Transkript-Mac-1.1-Test-Kiti.zip kit
+          cd kit
+          bash Mac-Hazirla.command
+          app="$(find "$HOME/Applications" -name 'Key Transkript.app' -type d -print -quit)"
+          bin="$app/Contents/MacOS"
+          codesign --verify --deep --strict "$app"
+          "$bin/KeyTranskript" --device | grep -Eq '^[0-9A-F]{24}$'
+          "$bin/KeyTranskript" --test-server > "$RUNNER_TEMP/server" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for n in {1..50}; do test -s "$RUNNER_TEMP/server" && break; sleep .2; done
+          endpoint="$(cat "$RUNNER_TEMP/server")"
+          curl -fsS "${endpoint%/#*}/" | grep 'Word' >/dev/null
+          say -v Samantha -o "$RUNNER_TEMP/sample.aiff" 'Welcome to the technology lesson. Today we will read a document together.'
+          "$bin/engine/ffmpeg/ffmpeg" -loglevel error -i "$RUNNER_TEMP/sample.aiff" -ar 16000 -ac 1 "$RUNNER_TEMP/sample.wav"
+          "$bin/engine/whisper/whisper-cli" -m "$bin/engine/models/ggml-small-q5_1.bin" -l en -f "$RUNNER_TEMP/sample.wav" -oj -of "$RUNNER_TEMP/result"
+          grep -Eiq 'lesson|document|technology' "$RUNNER_TEMP/result.json"
+          gh release download mac-yeni-1.1-test -R "$GITHUB_REPOSITORY" -p word-test
+          chmod +x word-test
+          KEY_RUNTIME="$bin" KEY_SAMPLE="$RUNNER_TEMP/sample.aiff" ./word-test -test.run "^TestMacWord$" -test.v
+          ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/Key-Transkript-Mac-1.1.zip"
+          cd "$bin"
+          zip -qr "$GITHUB_WORKSPACE/Mac-Guncelleme.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Test-edilen-Mac-paketleri
+          path: |
+            Key-Transkript-Mac-1.1.zip
+            Mac-Guncelleme.zip
