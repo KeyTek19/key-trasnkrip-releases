@@ -13,7 +13,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          gh release download mac-yeni-1.1-test -R "$GITHUB_REPOSITORY" -p Key-Transkript-Mac-1.1-Test-Kiti.zip
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/861692226" > Key-Transkript-Mac-1.1-Test-Kiti.zip
           ditto -x -k Key-Transkript-Mac-1.1-Test-Kiti.zip kit
           cd kit
           bash Mac-Hazirla.command
@@ -31,7 +31,7 @@ jobs:
           "$bin/engine/ffmpeg/ffmpeg" -loglevel error -i "$RUNNER_TEMP/sample.aiff" -ar 16000 -ac 1 "$RUNNER_TEMP/sample.wav"
           "$bin/engine/whisper/whisper-cli" -m "$bin/engine/models/ggml-small-q5_1.bin" -l en -f "$RUNNER_TEMP/sample.wav" -oj -of "$RUNNER_TEMP/result"
           grep -Eiq 'lesson|document|technology' "$RUNNER_TEMP/result.json"
-          gh release download mac-yeni-1.1-test -R "$GITHUB_REPOSITORY" -p word-test
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/861740186" > word-test
           chmod +x word-test
           KEY_RUNTIME="$bin" KEY_SAMPLE="$RUNNER_TEMP/sample.aiff" ./word-test -test.run "^TestMacWord$" -test.v
           ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/Key-Transkript-Mac-1.1.zip"
